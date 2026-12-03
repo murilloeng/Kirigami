@@ -99,7 +99,7 @@ void Kirigami::solve_static(void)
 {
 	return;
 }
-void Kirigami::solve_static(void)
+void Kirigami::solve_dynamic(void)
 {
 	return;
 }
