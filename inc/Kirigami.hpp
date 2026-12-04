@@ -28,8 +28,11 @@ public:
 	uint32_t units(uint32_t);
 	uint32_t units(void) const;
 
-	uint32_t elements(uint32_t);
-	uint32_t elements(void) const;
+	uint32_t refinement(uint32_t);
+	uint32_t refinement(void) const;
+
+	double thickness(double);
+	double thickness(void) const;
 
 	double angle_offset(double);
 	double angle_offset(void) const;
@@ -40,26 +43,29 @@ public:
 	double radius_outer(double);
 	double radius_outer(void) const;
 
-	double section_length(double);
-	double section_length(void) const;
+	double beams_length(double);
+	double beams_length(void) const;
 
 	sections::Rectangle& section(void);
 	materials::Uniaxial& material(void);
 
-private:
 	//analysis
 	void setup(void);
 	void solve_static(void);
 	void solve_dynamic(void);
 
+private:
 	//data
 	uint32_t m_rings;
 	uint32_t m_units;
-	uint32_t m_elements;
+	uint32_t m_refinement;
+
+	double m_thickness;
 	double m_angle_offset;
 	double m_radius_inner;
 	double m_radius_outer;
-	double m_section_length;
+	double m_beams_length;
+
 	sections::Rectangle m_section;
 	materials::Uniaxial m_material;
 };

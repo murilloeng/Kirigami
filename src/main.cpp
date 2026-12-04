@@ -3,14 +3,22 @@
 #include <cstdlib>
 #include <stdexcept>
 
+//FEA
+#include "FEA/inc/Draw/Engine.hpp"
+
 //Kirigami
-#include "Kirigami/inc/kirigami.hpp"
+#include "Kirigami/inc/Kirigami.hpp"
 
 int main(void)
 {
 	try
 	{
-		kirigami::analysis();
+		//data
+		Kirigami kirigami;
+		//solve
+		kirigami.setup();
+		//draw
+		fea::draw::Engine(&kirigami).start();
 	}
 	catch(const std::exception& exception)
 	{
