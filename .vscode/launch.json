@@ -12,7 +12,7 @@
 			"name": "gdb - debug",
 			"externalConsole": false,
 			"cwd": "${workspaceFolder}",
-			"program": "${workspaceFolder}/Test/dist/debug/test.out",
+			"program": "${workspaceFolder}/dist/debug/kirigami.out",
 			"setupCommands":
 			[
 				{
@@ -32,7 +32,7 @@
 			"name": "gdb - release",
 			"externalConsole": false,
 			"cwd": "${workspaceFolder}",
-			"program": "${workspaceFolder}/Test/dist/release/test.out",
+			"program": "${workspaceFolder}/dist/release/kirigami.out",
 			"setupCommands":
 			[
 				{

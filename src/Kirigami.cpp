@@ -1,5 +1,9 @@
 //FEA
+#include "FEA/inc/Geometry/Curve.hpp"
+#include "FEA/inc/Geometry/Geometry.hpp"
+
 #include "FEA/inc/Mesh/Mesh.hpp"
+#include "FEA/inc/Mesh/Elements/Type.hpp"
 #include "FEA/inc/Mesh/Elements/Mechanic/Beam3D.hpp"
 
 #include "FEA/inc/Analysis/Analysis.hpp"
@@ -10,7 +14,7 @@
 
 //constructor
 Kirigami::Kirigami(void) : 
-	m_rings{4}, m_units{4}, m_refinement{5}, m_angle_offset{0}, m_radius_inner{1.50e-02}, m_radius_outer{3.00e-02}
+	m_rings{4}, m_units{4}, m_beams{5}, m_angle_offset{0}, m_radius_inner{1.50e-02}, m_radius_outer{3.00e-02}, m_beams_length{1.00e-02}
 {
 	return;
 }
@@ -34,15 +38,14 @@ uint32_t Kirigami::units(uint32_t sections)
 	return m_units = sections;
 }
 
-uint32_t Kirigami::refinement(void) const
+uint32_t Kirigami::beams(void) const
 {
-	return m_refinement;
+	return m_beams;
 }
-uint32_t Kirigami::refinement(uint32_t elements)
+uint32_t Kirigami::beams(uint32_t beams)
 {
-	return m_refinement = elements;
+	return m_beams = beams;
 }
-
 double Kirigami::thickness(void) const
 {
 	return m_thickness;
@@ -87,11 +90,6 @@ double Kirigami::beams_length(double section_length)
 {
 	return m_beams_length = section_length;
 }
-
-sections::Rectangle& Kirigami::section(void)
-{
-	return m_section;
-}
 materials::Uniaxial& Kirigami::material(void)
 {
 	return m_material;
@@ -100,13 +98,41 @@ materials::Uniaxial& Kirigami::material(void)
 //analysis
 void Kirigami::setup(void)
 {
+	//data
+	const uint32_t nu = m_units;
+	const double lb = m_beams_length;
+	const double r1 = m_radius_inner;
+	const double r2 = m_radius_outer;
 	//points
+	m_geometry->create_point(0, 0, 0);
 	for(uint32_t i = 0; i < m_rings; i++)
 	{
-		
+		//radius
+		const double ri = r1 + (r2 - r1) * (i + 0.5) / m_rings;
+		//angles
+		const double ai = lb / ri;
+		for(uint32_t j = 0; j < m_units; j++)
+		{
+			const double tj = 2 * M_PI * j / nu - ai / 2;
+			m_geometry->create_point(ri * cos(tj +  0), ri * sin(tj +  0), 0);
+			m_geometry->create_point(ri * cos(tj + ai), ri * sin(tj + ai), 0);
+		}
 	}
 	//curves
+	for(uint32_t i = 0; i < m_rings; i++)
+	{
+		for(uint32_t j = 0; j < m_units; j++)
+		{
+			m_geometry->create_arc(2 * nu * i + 2 * j + 1, 0, 2 * nu * i + 2 * j + 2);
+		}
+	}
+	for(fea::geometry::Curve* curve : m_geometry->curves())
+	{
+		curve->structured(m_beams);
+		curve->element_type(fea::mesh::elements::Type::Beam3D);
+	}
 	//geometry
+	m_geometry->generate_mesh();
 	//elements
 	m_section.height(m_thickness);
 	m_section.width((m_radius_outer - m_radius_inner) / m_rings);
