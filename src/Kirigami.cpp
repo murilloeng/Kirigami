@@ -125,7 +125,6 @@ void Kirigami::solve_static(void)
 {
 	//setup
 	m_analysis->solver_static_nonlinear()->enable();
-	m_analysis->solver_static_nonlinear()->step_max(2000);
 	m_analysis->solver_static_nonlinear()->load_combination(0);
 	m_analysis->solver_static_nonlinear()->watch_dof().node(0);
 	m_analysis->solver_static_nonlinear()->watch_dof().dof(fea::mesh::nodes::DOF::Translation_3);

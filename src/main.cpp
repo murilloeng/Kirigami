@@ -18,8 +18,9 @@ int main(void)
 	{
 		//data
 		Kirigami kirigami;
-		kirigami.units(6);
-		kirigami.rings(10);
+		kirigami.units(4);
+		kirigami.rings(4);
+		kirigami.analysis()->solver_static_nonlinear()->step_max(400);
 		//solve
 		kirigami.create();
 		kirigami.solve_static();
