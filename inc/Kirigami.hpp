@@ -54,6 +54,14 @@ public:
 	void solve_dynamic(void);
 
 private:
+	//setup
+	void setup_loads(void);
+	void setup_points(void);
+	void setup_curves(void);
+	void setup_joints(void);
+	void setup_elements(void);
+	void setup_supports(void);
+
 	//data
 	uint32_t m_rings;
 	uint32_t m_units;

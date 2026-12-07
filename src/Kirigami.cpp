@@ -98,58 +98,20 @@ materials::Uniaxial& Kirigami::material(void)
 //analysis
 void Kirigami::setup(void)
 {
-	//data
-	const uint32_t nu = m_units;
-	const double lb = m_beams_length;
-	const double r1 = m_radius_inner;
-	const double r2 = m_radius_outer;
-	//points
-	m_geometry->create_point(0, 0, 0);
-	for(uint32_t i = 0; i < m_rings; i++)
-	{
-		//radius
-		const double ri = r1 + (r2 - r1) * (i + 0.5) / m_rings;
-		//angles
-		const double ai = lb / ri;
-		for(uint32_t j = 0; j < m_units; j++)
-		{
-			const double tj = 2 * M_PI * j / nu - ai / 2;
-			m_geometry->create_point(ri * cos(tj +  0), ri * sin(tj +  0), 0);
-			m_geometry->create_point(ri * cos(tj + ai), ri * sin(tj + ai), 0);
-		}
-	}
-	//curves
-	for(uint32_t i = 0; i < m_rings; i++)
-	{
-		for(uint32_t j = 0; j < m_units; j++)
-		{
-			m_geometry->create_arc(2 * nu * i + 2 * j + 1, 0, 2 * nu * i + 2 * j + 2);
-		}
-	}
-	for(fea::geometry::Curve* curve : m_geometry->curves())
-	{
-		curve->structured(m_beams);
-		curve->element_type(fea::mesh::elements::Type::Beam3D);
-	}
 	//geometry
+	setup_points();
+	setup_curves();
 	m_geometry->generate_mesh();
-	//elements
-	m_section.height(m_thickness);
-	m_section.width((m_radius_outer - m_radius_inner) / m_rings);
-	for(fea::mesh::elements::Element* element : m_mesh->elements())
-	{
-		((fea::mesh::elements::Beam3D*) element)->section(&m_section);
-		((fea::mesh::elements::Beam3D*) element)->material(&m_material);
-	}
-	//joints
-	//supports
-	//loads
-	//solver
-	m_analysis->solver_static_nonlinear()->enable();
+	//mesh
+	setup_loads();
+	setup_joints();
+	setup_elements();
+	setup_supports();
 }
 void Kirigami::solve_static(void)
 {
 	//setup
+	m_analysis->solver_static_nonlinear()->enable();
 	//solve
 	solve();
 }
@@ -158,4 +120,63 @@ void Kirigami::solve_dynamic(void)
 	//setup
 	//solve
 	solve();
+}
+
+//setup
+void Kirigami::setup_loads(void)
+{
+	return;
+}
+void Kirigami::setup_points(void)
+{
+	const double r1 = m_radius_inner;
+	const double r2 = m_radius_outer;
+	const double lb = m_beams_length;
+	m_geometry->create_point(0, 0, 0);
+	for(uint32_t i = 0; i < m_rings; i++)
+	{
+		//data
+		const double ri = r1 + (r2 - r1) * (i + 0.5) / m_rings;
+		//units
+		const double ai = lb / ri;
+		for(uint32_t j = 0; j < m_units; j++)
+		{
+			const double tj = 2 * M_PI * j / m_units - ai / 2;
+			m_geometry->create_point(ri * cos(tj +  0), ri * sin(tj +  0), 0);
+			m_geometry->create_point(ri * cos(tj + ai), ri * sin(tj + ai), 0);
+		}
+	}
+}
+void Kirigami::setup_curves(void)
+{
+	for(uint32_t i = 0; i < m_rings; i++)
+	{
+		for(uint32_t j = 0; j < m_units; j++)
+		{
+			m_geometry->create_arc(2 * m_units * i + 2 * j + 1, 0, 2 * m_units * i + 2 * j + 2);
+		}
+	}
+	for(fea::geometry::Curve* curve : m_geometry->curves())
+	{
+		curve->structured(m_beams);
+		curve->element_type(fea::mesh::elements::Type::Beam3D);
+	}
+}
+void Kirigami::setup_joints(void)
+{
+	return;
+}
+void Kirigami::setup_elements(void)
+{
+	m_section.height(m_thickness);
+	m_section.width((m_radius_outer - m_radius_inner) / m_rings);
+	for(fea::mesh::elements::Element* element : m_mesh->elements())
+	{
+		((fea::mesh::elements::Beam3D*) element)->section(&m_section);
+		((fea::mesh::elements::Beam3D*) element)->material(&m_material);
+	}
+}
+void Kirigami::setup_supports(void)
+{
+	return;
 }
