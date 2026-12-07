@@ -3,6 +3,7 @@
 #include "FEA/inc/Geometry/Geometry.hpp"
 
 #include "FEA/inc/Mesh/Mesh.hpp"
+#include "FEA/inc/Mesh/Nodes/Node.hpp"
 #include "FEA/inc/Mesh/Nodes/DOF.hpp"
 #include "FEA/inc/Mesh/Joints/Type.hpp"
 #include "FEA/inc/Mesh/Elements/Type.hpp"
@@ -102,6 +103,7 @@ materials::Uniaxial& Kirigami::material(void)
 //analysis
 void Kirigami::check(void)
 {
+	fea::Model::check();
 	if(m_beams_length > 2 * M_PI * m_radius_inner / m_units)
 	{
 		throw std::runtime_error("Error: Kirigami beam length is too large!");
@@ -109,8 +111,6 @@ void Kirigami::check(void)
 }
 void Kirigami::create(void)
 {
-	//check
-	check();
 	//geometry
 	create_points();
 	create_curves();
@@ -125,9 +125,14 @@ void Kirigami::solve_static(void)
 {
 	//setup
 	m_analysis->solver_static_nonlinear()->enable();
-	m_analysis->solver_static_nonlinear()->continuation().type(math::solvers::Continuation::Type::LoadControl);
+	m_analysis->solver_static_nonlinear()->step_max(2000);
+	m_analysis->solver_static_nonlinear()->load_combination(0);
+	m_analysis->solver_static_nonlinear()->watch_dof().node(0);
+	m_analysis->solver_static_nonlinear()->watch_dof().dof(fea::mesh::nodes::DOF::Translation_3);
+	m_analysis->solver_static_nonlinear()->continuation().type(math::solvers::Continuation::Type::MinimalNorm);
 	//solve
 	solve();
+	m_analysis->solver_static_nonlinear()->save("data/data.txt", {{0, fea::mesh::nodes::DOF::Translation_3}});
 }
 void Kirigami::solve_dynamic(void)
 {
@@ -140,7 +145,7 @@ void Kirigami::solve_dynamic(void)
 void Kirigami::create_loads(void)
 {
 	m_boundary->create_load_combination(0, false, 1);
-	m_boundary->create_load_case(0, fea::mesh::nodes::DOF::Translation_3, 1);
+	m_boundary->create_load_case(0, fea::mesh::nodes::DOF::Translation_3, 1.00e+01);
 }
 void Kirigami::create_points(void)
 {
@@ -186,14 +191,12 @@ void Kirigami::create_joints(void)
 	{
 		for(uint32_t j = 0; j < m_units; j++)
 		{
-			const uint32_t n1 = 2 * nu * i + 2 * ((j + 0) % nu) + 2;
-			const uint32_t n2 = 2 * nu * i + 2 * ((j + 1) % nu) + 1;
-			const uint32_t n3 = 2 * nu * (i + 0) + 2 * j + 1 + (i + j + 1) % 2;
-			const uint32_t n4 = 2 * nu * (i + 0) + 2 * j + 1 + (i + j) % 2;
-			const uint32_t n5 = 2 * nu * (i + 1) + 2 * j + 1 + (i + j) % 2;
+			const uint32_t n1 = 2 * nu * (i + 0) + 2 * ((j + 0) % nu) + 2;
+			const uint32_t n2 = 2 * nu * (i + 0) + 2 * ((j + 1) % nu) + 1;
+			const uint32_t n3 = 2 * nu * (i + 1) + 2 * ((j + 0) % nu) + 2;
 			m_mesh->create_joint(fea::mesh::joints::Type::Rigid3D, {n1, n2});
-			if(i == 0) m_mesh->create_joint(fea::mesh::joints::Type::Rigid3D, {0, n3});
-			if(i + 1 != m_rings) m_mesh->create_joint(fea::mesh::joints::Type::Rigid3D, {n4, n5});
+			if(i == 0 && j % 2 == 0) m_mesh->create_joint(fea::mesh::joints::Type::Rigid3D, {0, n1});
+			if(i + 1 != m_rings && (i + j) % 2 == 1) m_mesh->create_joint(fea::mesh::joints::Type::Rigid3D, {n1, n3});
 		}
 	}
 }
@@ -205,9 +208,10 @@ void Kirigami::create_elements(void)
 	const double r1 = m_radius_inner;
 	const double r2 = m_radius_outer;
 	const double ws = (r2 - r1) / nr;
-	//elements
+	//section
 	m_section.width(ws);
 	m_section.height(ts);
+	//elements
 	m_section.compute();
 	for(fea::mesh::elements::Element* element : m_mesh->elements())
 	{
@@ -217,13 +221,25 @@ void Kirigami::create_elements(void)
 }
 void Kirigami::create_supports(void)
 {
-	for(uint32_t j = 0; j < m_units; j++)
+	/*
+	outer ring nodes are pinned:
+	- the end node of each gap is fully pinned
+	- the start node is rigidly linked to the end node, so pinning its three translations would be redundant:
+	  it is pinned out of plane and in the in-plane direction least aligned with the gap (the other one follows from the link)
+	*/
+	const uint32_t nu = m_units;
+	const uint32_t nr = m_rings;
+	for(uint32_t j = 0; j < nu; j++)
 	{
-		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 1, fea::mesh::nodes::DOF::Translation_1);
-		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 1, fea::mesh::nodes::DOF::Translation_2);
-		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 1, fea::mesh::nodes::DOF::Translation_3);
-		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 2, fea::mesh::nodes::DOF::Translation_1);
-		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 2, fea::mesh::nodes::DOF::Translation_2);
-		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 2, fea::mesh::nodes::DOF::Translation_3);
+		const uint32_t n1 = 2 * nu * (nr - 1) + 2 * ((j + 0) % nu) + 2;
+		const uint32_t n2 = 2 * nu * (nr - 1) + 2 * ((j + 1) % nu) + 1;
+		const double* x1 = m_mesh->node(n1)->position();
+		const double* x2 = m_mesh->node(n2)->position();
+		const bool gap_x = fabs(x2[0] - x1[0]) >= fabs(x2[1] - x1[1]);
+		m_boundary->create_support(n1, fea::mesh::nodes::DOF::Translation_1);
+		m_boundary->create_support(n1, fea::mesh::nodes::DOF::Translation_2);
+		m_boundary->create_support(n1, fea::mesh::nodes::DOF::Translation_3);
+		m_boundary->create_support(n2, fea::mesh::nodes::DOF::Translation_3);
+		m_boundary->create_support(n2, gap_x ? fea::mesh::nodes::DOF::Translation_2 : fea::mesh::nodes::DOF::Translation_1);
 	}
 }

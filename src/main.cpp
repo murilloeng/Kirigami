@@ -5,6 +5,9 @@
 
 //FEA
 #include "FEA/inc/Draw/Engine.hpp"
+#include "FEA/inc/Mesh/Nodes/DOF.hpp"
+#include "FEA/inc/Analysis/Analysis.hpp"
+#include "FEA/inc/Analysis/Solvers/StaticNonlinear.hpp"
 
 //Kirigami
 #include "Kirigami/inc/Kirigami.hpp"
@@ -16,12 +19,13 @@ int main(void)
 		//data
 		Kirigami kirigami;
 		kirigami.units(6);
-		// kirigami.rings(31);
+		kirigami.rings(10);
 		//solve
-		kirigami.setup();
+		kirigami.create();
 		kirigami.solve_static();
 		//draw
 		fea::draw::Engine(&kirigami).start();
+		fea::draw::Engine::plot("data/plot.gp");
 	}
 	catch(const std::exception& exception)
 	{
