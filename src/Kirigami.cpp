@@ -21,6 +21,7 @@
 Kirigami::Kirigami(void) : 
 	m_rings{4}, m_units{4}, m_beams{5}, m_thickness{1.00e-04}, m_angle_offset{0}, m_radius_inner{1.50e-02}, m_radius_outer{3.00e-02}, m_beams_length{1.00e-02}
 {
+	m_material.yield_stress(4.00e+06);
 	m_material.elastic_modulus(4.00e+09);
 }
 

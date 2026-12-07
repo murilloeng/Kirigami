@@ -18,9 +18,10 @@ int main(void)
 	{
 		//data
 		Kirigami kirigami;
-		kirigami.units(4);
-		kirigami.rings(4);
-		kirigami.analysis()->solver_static_nonlinear()->step_max(400);
+		kirigami.units(6);
+		kirigami.rings(10);
+		materials::Mechanic::inelastic(false);
+		kirigami.analysis()->solver_static_nonlinear()->step_max(800);
 		//solve
 		kirigami.create();
 		kirigami.solve_static();
