@@ -49,18 +49,19 @@ public:
 	materials::Uniaxial& material(void);
 
 	//analysis
-	void setup(void);
+	void check(void);
+	void create(void);
 	void solve_static(void);
 	void solve_dynamic(void);
 
 private:
-	//setup
-	void setup_loads(void);
-	void setup_points(void);
-	void setup_curves(void);
-	void setup_joints(void);
-	void setup_elements(void);
-	void setup_supports(void);
+	//create
+	void create_loads(void);
+	void create_points(void);
+	void create_curves(void);
+	void create_joints(void);
+	void create_elements(void);
+	void create_supports(void);
 
 	//data
 	uint32_t m_rings;

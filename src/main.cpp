@@ -15,8 +15,11 @@ int main(void)
 	{
 		//data
 		Kirigami kirigami;
+		kirigami.units(6);
+		// kirigami.rings(31);
 		//solve
 		kirigami.setup();
+		kirigami.solve_static();
 		//draw
 		fea::draw::Engine(&kirigami).start();
 	}

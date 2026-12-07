@@ -3,8 +3,12 @@
 #include "FEA/inc/Geometry/Geometry.hpp"
 
 #include "FEA/inc/Mesh/Mesh.hpp"
+#include "FEA/inc/Mesh/Nodes/DOF.hpp"
+#include "FEA/inc/Mesh/Joints/Type.hpp"
 #include "FEA/inc/Mesh/Elements/Type.hpp"
 #include "FEA/inc/Mesh/Elements/Mechanic/Beam3D.hpp"
+
+#include "FEA/inc/Boundary/Boundary.hpp"
 
 #include "FEA/inc/Analysis/Analysis.hpp"
 #include "FEA/inc/Analysis/Solvers/StaticNonlinear.hpp"
@@ -14,9 +18,9 @@
 
 //constructor
 Kirigami::Kirigami(void) : 
-	m_rings{4}, m_units{4}, m_beams{5}, m_angle_offset{0}, m_radius_inner{1.50e-02}, m_radius_outer{3.00e-02}, m_beams_length{1.00e-02}
+	m_rings{4}, m_units{4}, m_beams{5}, m_thickness{1.00e-04}, m_angle_offset{0}, m_radius_inner{1.50e-02}, m_radius_outer{3.00e-02}, m_beams_length{1.00e-02}
 {
-	return;
+	m_material.elastic_modulus(4.00e+09);
 }
 
 //data
@@ -96,22 +100,32 @@ materials::Uniaxial& Kirigami::material(void)
 }
 
 //analysis
-void Kirigami::setup(void)
+void Kirigami::check(void)
 {
+	if(m_beams_length > 2 * M_PI * m_radius_inner / m_units)
+	{
+		throw std::runtime_error("Error: Kirigami beam length is too large!");
+	}
+}
+void Kirigami::create(void)
+{
+	//check
+	check();
 	//geometry
-	setup_points();
-	setup_curves();
+	create_points();
+	create_curves();
 	m_geometry->generate_mesh();
 	//mesh
-	setup_loads();
-	setup_joints();
-	setup_elements();
-	setup_supports();
+	create_loads();
+	create_joints();
+	create_elements();
+	create_supports();
 }
 void Kirigami::solve_static(void)
 {
 	//setup
 	m_analysis->solver_static_nonlinear()->enable();
+	m_analysis->solver_static_nonlinear()->continuation().type(math::solvers::Continuation::Type::LoadControl);
 	//solve
 	solve();
 }
@@ -122,13 +136,15 @@ void Kirigami::solve_dynamic(void)
 	solve();
 }
 
-//setup
-void Kirigami::setup_loads(void)
+//create
+void Kirigami::create_loads(void)
 {
-	return;
+	m_boundary->create_load_combination(0, false, 1);
+	m_boundary->create_load_case(0, fea::mesh::nodes::DOF::Translation_3, 1);
 }
-void Kirigami::setup_points(void)
+void Kirigami::create_points(void)
 {
+	const double ad = m_angle_offset;
 	const double r1 = m_radius_inner;
 	const double r2 = m_radius_outer;
 	const double lb = m_beams_length;
@@ -136,18 +152,19 @@ void Kirigami::setup_points(void)
 	for(uint32_t i = 0; i < m_rings; i++)
 	{
 		//data
+		const double qi = ad * i / m_units;
 		const double ri = r1 + (r2 - r1) * (i + 0.5) / m_rings;
 		//units
 		const double ai = lb / ri;
 		for(uint32_t j = 0; j < m_units; j++)
 		{
-			const double tj = 2 * M_PI * j / m_units - ai / 2;
+			const double tj = 2 * M_PI * j / m_units - ai / 2 + qi;
 			m_geometry->create_point(ri * cos(tj +  0), ri * sin(tj +  0), 0);
 			m_geometry->create_point(ri * cos(tj + ai), ri * sin(tj + ai), 0);
 		}
 	}
 }
-void Kirigami::setup_curves(void)
+void Kirigami::create_curves(void)
 {
 	for(uint32_t i = 0; i < m_rings; i++)
 	{
@@ -162,21 +179,51 @@ void Kirigami::setup_curves(void)
 		curve->element_type(fea::mesh::elements::Type::Beam3D);
 	}
 }
-void Kirigami::setup_joints(void)
+void Kirigami::create_joints(void)
 {
-	return;
+	const uint32_t nu = m_units;
+	for(uint32_t i = 0; i < m_rings; i++)
+	{
+		for(uint32_t j = 0; j < m_units; j++)
+		{
+			const uint32_t n1 = 2 * nu * i + 2 * ((j + 0) % nu) + 2;
+			const uint32_t n2 = 2 * nu * i + 2 * ((j + 1) % nu) + 1;
+			const uint32_t n3 = 2 * nu * (i + 0) + 2 * j + 1 + (i + j + 1) % 2;
+			const uint32_t n4 = 2 * nu * (i + 0) + 2 * j + 1 + (i + j) % 2;
+			const uint32_t n5 = 2 * nu * (i + 1) + 2 * j + 1 + (i + j) % 2;
+			m_mesh->create_joint(fea::mesh::joints::Type::Rigid3D, {n1, n2});
+			if(i == 0) m_mesh->create_joint(fea::mesh::joints::Type::Rigid3D, {0, n3});
+			if(i + 1 != m_rings) m_mesh->create_joint(fea::mesh::joints::Type::Rigid3D, {n4, n5});
+		}
+	}
 }
-void Kirigami::setup_elements(void)
+void Kirigami::create_elements(void)
 {
-	m_section.height(m_thickness);
-	m_section.width((m_radius_outer - m_radius_inner) / m_rings);
+	//data
+	const uint32_t nr = m_rings;
+	const double ts = m_thickness;
+	const double r1 = m_radius_inner;
+	const double r2 = m_radius_outer;
+	const double ws = (r2 - r1) / nr;
+	//elements
+	m_section.width(ws);
+	m_section.height(ts);
+	m_section.compute();
 	for(fea::mesh::elements::Element* element : m_mesh->elements())
 	{
 		((fea::mesh::elements::Beam3D*) element)->section(&m_section);
 		((fea::mesh::elements::Beam3D*) element)->material(&m_material);
 	}
 }
-void Kirigami::setup_supports(void)
+void Kirigami::create_supports(void)
 {
-	return;
+	for(uint32_t j = 0; j < m_units; j++)
+	{
+		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 1, fea::mesh::nodes::DOF::Translation_1);
+		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 1, fea::mesh::nodes::DOF::Translation_2);
+		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 1, fea::mesh::nodes::DOF::Translation_3);
+		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 2, fea::mesh::nodes::DOF::Translation_1);
+		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 2, fea::mesh::nodes::DOF::Translation_2);
+		m_boundary->create_support(2 * m_units * (m_rings - 1) + 2 * j + 2, fea::mesh::nodes::DOF::Translation_3);
+	}
 }
