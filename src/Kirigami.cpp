@@ -186,6 +186,13 @@ void Kirigami::create_curves(void)
 }
 void Kirigami::create_joints(void)
 {
+	/*
+	Rigid3D joints use Lagrange multipliers without redundancy handling, so the rigid links must form a tree (no closed loops):
+	- every gap (end of unit j to start of unit j + 1) is linked in all rings
+	- the center node is linked only to the end node of each even gap of ring 0 (linking the start node too closes a triangle)
+	- consecutive rings are linked by a single link, end node of ring i to end node of ring i + 1, at gaps with (i + j) odd
+	  (a second start to start link closes a rectangle)
+	*/
 	const uint32_t nu = m_units;
 	for(uint32_t i = 0; i < m_rings; i++)
 	{
@@ -209,8 +216,8 @@ void Kirigami::create_elements(void)
 	const double r2 = m_radius_outer;
 	const double ws = (r2 - r1) / nr;
 	//section
-	m_section.width(ws);
-	m_section.height(ts);
+	m_section.width(ts);
+	m_section.height(ws);
 	//elements
 	m_section.compute();
 	for(fea::mesh::elements::Element* element : m_mesh->elements())

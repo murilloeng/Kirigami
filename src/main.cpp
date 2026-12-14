@@ -22,6 +22,8 @@ int main(void)
 		kirigami.rings(10);
 		materials::Mechanic::inelastic(false);
 		kirigami.analysis()->solver_static_nonlinear()->step_max(800);
+		kirigami.analysis()->solver_static_nonlinear()->stop_criteria().load_max(2);
+		kirigami.analysis()->solver_static_nonlinear()->stop_criteria().add_type(math::solvers::StopCriteria::Type::LoadLimitMaximum);
 		//solve
 		kirigami.create();
 		kirigami.solve_static();
